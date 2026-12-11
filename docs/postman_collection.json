@@ -1,0 +1,102 @@
+{
+  "info": {
+    "name": "Download Authorization API",
+    "description": "Postman collection for testing success, unauthorized, invalid, and repeated request cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "aliceToken", "value": "PASTE_ALICE_TOKEN_FROM_SCRIPT" },
+    { "key": "bobToken", "value": "PASTE_BOB_TOKEN_FROM_SCRIPT" },
+    { "key": "carolToken", "value": "PASTE_CAROL_TOKEN_FROM_SCRIPT" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. List File Catalog",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{aliceToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/files"
+      }
+    },
+    {
+      "name": "3. Authorize Download (Success - Alice Q4 Financials)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{aliceToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "postman-idem-0001" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"file_q4_financials\",\n  \"purpose\": \"export\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/downloads/authorize"
+      }
+    },
+    {
+      "name": "4. Reject Unauthenticated Request (401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"file_q4_financials\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/downloads/authorize"
+      }
+    },
+    {
+      "name": "5. Reject Quarantined File (403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{aliceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"file_quarantined_dump\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/downloads/authorize"
+      }
+    },
+    {
+      "name": "6. Reject Path Traversal / Invalid Input (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{aliceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"../../etc/passwd\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/downloads/authorize"
+      }
+    },
+    {
+      "name": "7. Inspect Audit Logs (Carol - audit:read)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{carolToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/audit-logs?limit=20"
+      }
+    }
+  ]
+}
