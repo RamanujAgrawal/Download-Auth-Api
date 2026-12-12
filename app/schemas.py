@@ -126,3 +126,32 @@ class ErrorResponse(BaseModel):
     """Top-level error response returned by all failure paths."""
 
     error: ErrorBody
+
+
+class DemoPersona(str, Enum):
+    """Fixed simulated client personas for the public sandbox console."""
+
+    ALICE = "alice"
+    ALICE_NO_SCOPE = "alice_no_scope"
+    BOB = "bob"
+    CAROL = "carol"
+    DAVE = "dave"
+    EXPIRED_ALICE = "expired_alice"
+
+
+class DemoTokenRequest(BaseModel):
+    """Request to mint a simulated Bearer token for a predefined sandbox persona."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    persona: DemoPersona
+
+
+class DemoTokenResponse(BaseModel):
+    """Simulated Bearer token response for interactive prototype testing."""
+
+    persona: DemoPersona
+    user_id: str
+    scopes: list[str]
+    clearance: int
+    token: str

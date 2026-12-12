@@ -29,10 +29,17 @@ def create_connection(database_url: str) -> sqlite3.Connection:
 
 
 @contextmanager
-def db_session(database_url: str) -> Iterator[sqlite3.Connection]:
+def db_session(database_url: str, *, auto_init: bool = True) -> Iterator[sqlite3.Connection]:
     """Context manager yielding a transactional SQLite connection."""
     conn = create_connection(database_url)
     try:
+        if auto_init:
+            has_users = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'"
+            ).fetchone()
+            if has_users is None:
+                conn.executescript(SCHEMA_SQL)
+                _seed_simulated_data(conn)
         yield conn
         conn.commit()
     except ApiError:
@@ -107,7 +114,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 def init_db(database_url: str, seed: bool = True) -> None:
     """Create database tables and optionally populate simulated seed records."""
-    with db_session(database_url) as conn:
+    with db_session(database_url, auto_init=False) as conn:
         conn.executescript(SCHEMA_SQL)
         if seed:
             _seed_simulated_data(conn)

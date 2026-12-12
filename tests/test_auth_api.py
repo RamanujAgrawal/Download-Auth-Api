@@ -404,3 +404,40 @@ def test_audit_logs_require_audit_scope_and_record_decisions(
     decisions = {(entry["decision"], entry["reason_code"]) for entry in logs}
     assert ("ALLOW", "AUTHORIZED") in decisions
     assert ("DENY", "FILE_NOT_AVAILABLE") in decisions
+
+
+def test_prototype_console_and_demo_token_endpoint(
+    client: TestClient, test_settings: Settings
+) -> None:
+    console_resp = client.get("/")
+    assert console_resp.status_code == 200
+    assert "Download Authorization API" in console_resp.text
+
+    demo_resp = client.post("/api/v1/demo/token", json={"persona": "alice"})
+    assert demo_resp.status_code == 200
+    token_data = demo_resp.json()
+    assert token_data["user_id"] == "usr_alice"
+    assert token_data["token"].startswith("v1.")
+
+    # Token from demo sandbox still passes real authorization gates
+    auth_resp = client.post(
+        "/api/v1/downloads/authorize",
+        headers=_auth_header(token_data["token"]),
+        json={"file_id": "file_quarantined_dump"},
+    )
+    assert auth_resp.status_code == 403
+    assert auth_resp.json()["error"]["code"] == "FILE_NOT_AVAILABLE"
+
+    # Invalid persona rejected cleanly
+    bad_persona = client.post("/api/v1/demo/token", json={"persona": "superuser"})
+    assert bad_persona.status_code == 422
+    assert bad_persona.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    # Disabled demo mode blocks endpoint
+    disabled_settings = test_settings.model_copy(update={"enable_demo_console": False})
+    from app.main import create_app
+
+    with TestClient(create_app(settings_override=disabled_settings)) as locked_client:
+        locked_resp = locked_client.post("/api/v1/demo/token", json={"persona": "alice"})
+        assert locked_resp.status_code == 404
+        assert locked_resp.json()["error"]["code"] == "DEMO_DISABLED"
